@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>自重トレ ルーティンビルダー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen">
+<header class="p-4 border-b border-slate-700">
+  <h1 class="text-xl font-bold">自重トレ ルーティンビルダー</h1>
+  <p class="text-sm text-slate-400">20種目から選択してセット・レップを設定・保存</p>
+</header>
+<main class="p-4 grid gap-4 md:grid-cols-2">
+  <section class="bg-slate-800 rounded p-4 space-y-2">
+    <h2 class="font-bold">種目一覧</h2>
+    <div class="flex gap-2">
+      <input id="q" placeholder="検索" class="bg-slate-900 border border-slate-700 rounded p-1 flex-1">
+      <select id="cat" class="bg-slate-900 border border-slate-700 rounded p-1">
+        <option value="">全部位</option>
+        <option>胸</option><option>背中</option><option>脚</option><option>肩</option><option>腕</option><option>体幹</option>
+      </select>
+    </div>
+    <div id="list" class="space-y-1 max-h-[60vh] overflow-auto"></div>
+  </section>
+  <section class="bg-slate-800 rounded p-4 space-y-2">
+    <div class="flex justify-between">
+      <h2 class="font-bold">マイルーティン</h2>
+      <div class="text-sm">推定時間: <span id="dur">0</span>分</div>
+    </div>
+    <div id="routine" class="space-y-2 max-h-[55vh] overflow-auto"></div>
+    <div class="flex gap-2">
+      <button id="save" class="px-3 py-1 bg-emerald-600 rounded text-sm">保存</button>
+      <button id="clear" class="px-3 py-1 bg-red-600 rounded text-sm">クリア</button>
+      <button id="print" class="px-3 py-1 bg-sky-600 rounded text-sm">印刷</button>
+    </div>
+    <div class="text-xs text-slate-400">保存後は次回起動時にlocalStorageから復元されます</div>
+  </section>
+</main>
+<script>
+const EX=[
+  {n:'プッシュアップ',c:'胸'},{n:'ワイドプッシュアップ',c:'胸'},{n:'ダイヤモンドプッシュアップ',c:'腕'},
+  {n:'ディップス',c:'胸'},{n:'プランク',c:'体幹'},{n:'サイドプランク',c:'体幹'},
+  {n:'クランチ',c:'体幹'},{n:'レッグレイズ',c:'体幹'},{n:'マウンテンクライマー',c:'体幹'},
+  {n:'スクワット',c:'脚'},{n:'ジャンピングスクワット',c:'脚'},{n:'ブルガリアンスクワット',c:'脚'},
+  {n:'ランジ',c:'脚'},{n:'カーフレイズ',c:'脚'},{n:'グルートブリッジ',c:'脚'},
+  {n:'プルアップ',c:'背中'},{n:'インバーテッドロー',c:'背中'},{n:'スーパーマン',c:'背中'},
+  {n:'パイクプッシュアップ',c:'肩'},{n:'バーピー',c:'体幹'},
+];
+let routine=JSON.parse(localStorage.getItem('workout-routine-bw')||'[]');
+function renderList(){const q=document.getElementById('q').value.toLowerCase();const cat=document.getElementById('cat').value;
+  document.getElementById('list').innerHTML=EX.filter(e=>(!q||e.n.includes(q))&&(!cat||e.c===cat)).map(e=>`<div class="flex justify-between items-center bg-slate-900 rounded p-2"><span>${e.n}<span class="text-xs text-slate-400 ml-2">${e.c}</span></span><button class="add px-2 py-0.5 bg-emerald-600 rounded text-xs" data-n="${e.n}" data-c="${e.c}">追加</button></div>`).join('');
+  document.querySelectorAll('.add').forEach(b=>b.onclick=()=>{routine.push({n:b.dataset.n,c:b.dataset.c,sets:3,reps:10,rest:60});renderR();});}
+function renderR(){document.getElementById('routine').innerHTML=routine.map((r,i)=>`
+  <div class="bg-slate-900 rounded p-2 grid grid-cols-6 gap-2 items-center text-sm">
+    <div class="col-span-2">${i+1}. ${r.n}<span class="text-xs text-slate-400 ml-2">${r.c}</span></div>
+    <label>Set <input class="s bg-slate-800 border border-slate-700 rounded p-1 w-14" type="number" min="1" max="20" value="${r.sets}" data-i="${i}"></label>
+    <label>Rep <input class="rp bg-slate-800 border border-slate-700 rounded p-1 w-14" type="number" min="1" max="100" value="${r.reps}" data-i="${i}"></label>
+    <label>Rest <input class="rt bg-slate-800 border border-slate-700 rounded p-1 w-14" type="number" min="10" max="300" value="${r.rest}" data-i="${i}">s</label>
+    <button class="del text-red-400" data-i="${i}">削除</button>
+  </div>`).join('');
+  document.querySelectorAll('.s').forEach(i=>i.oninput=e=>{routine[+e.target.dataset.i].sets=+e.target.value;calc();});
+  document.querySelectorAll('.rp').forEach(i=>i.oninput=e=>{routine[+e.target.dataset.i].reps=+e.target.value;calc();});
+  document.querySelectorAll('.rt').forEach(i=>i.oninput=e=>{routine[+e.target.dataset.i].rest=+e.target.value;calc();});
+  document.querySelectorAll('.del').forEach(b=>b.onclick=()=>{routine.splice(+b.dataset.i,1);renderR();});
+  calc();}
+function calc(){let sec=0;for(const r of routine){sec+=r.sets*(r.reps*3+r.rest);}
+  document.getElementById('dur').textContent=Math.ceil(sec/60);}
+document.getElementById('q').oninput=renderList;
+document.getElementById('cat').oninput=renderList;
+document.getElementById('save').onclick=()=>{localStorage.setItem('workout-routine-bw',JSON.stringify(routine));alert('保存完了');};
+document.getElementById('clear').onclick=()=>{routine=[];renderR();};
+document.getElementById('print').onclick=()=>window.print();
+renderList();renderR();
+</script>
+</body>
+</html>
